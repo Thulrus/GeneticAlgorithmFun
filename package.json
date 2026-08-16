@@ -1,0 +1,20 @@
+{
+  "name": "evolved-creatures",
+  "version": "1.0.0",
+  "description": "A browser-based evolutionary simulation, inspired by Karl Sims' 1994 \"Evolved Virtual Creatures.\" A population of simple physics-based bodies, each controlled by a tiny neural network, is evolved generation over generation via a genetic algorithm to walk. No gait is hand-designed — everything the creatures do is discovered through mutation, crossover, and selection pressure.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "matter-js": "^0.20.0"
+  },
+  "devDependencies": {
+    "vite": "^8.2.1"
+  }
+}
