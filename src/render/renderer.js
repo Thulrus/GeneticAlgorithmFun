@@ -2,7 +2,10 @@ import Matter from 'matter-js';
 
 const { Render } = Matter;
 
-export function createRenderer(engine, canvas, target) {
+const MIN_ZOOM_WIDTH = 500; // world units visible across the canvas width, closest zoom
+const PADDING = 150; // world units of breathing room around the tracked bodies
+
+export function createRenderer(engine, canvas, { getTrackedBodies } = {}) {
   const render = Render.create({
     canvas,
     engine,
@@ -23,15 +26,29 @@ export function createRenderer(engine, canvas, target) {
     render.canvas.height = window.innerHeight;
   });
 
-  if (target) {
-    const ZOOM_WIDTH = 500; // world units visible across the canvas width
+  if (getTrackedBodies) {
+    render.options.hasBounds = true;
     Matter.Events.on(render, 'beforeRender', () => {
+      const bodies = getTrackedBodies();
+      if (!bodies || bodies.length === 0) return;
+
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (const body of bodies) {
+        minX = Math.min(minX, body.position.x);
+        maxX = Math.max(maxX, body.position.x);
+        minY = Math.min(minY, body.position.y);
+        maxY = Math.max(maxY, body.position.y);
+      }
+
       const bounds = render.bounds;
       const aspect = render.options.height / render.options.width;
-      const width = ZOOM_WIDTH;
-      const height = ZOOM_WIDTH * aspect;
-      const centerX = target.position.x;
-      const centerY = target.position.y - 60;
+      const width = Math.max(MIN_ZOOM_WIDTH, maxX - minX + PADDING * 2);
+      const height = width * aspect;
+      const centerX = (minX + maxX) / 2;
+      const centerY = Math.min((minY + maxY) / 2, maxY) - 60;
 
       bounds.min.x = centerX - width / 2;
       bounds.max.x = centerX + width / 2;

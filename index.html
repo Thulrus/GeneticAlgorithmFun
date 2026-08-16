@@ -14,10 +14,32 @@
       canvas {
         display: block;
       }
+      #hud {
+        position: fixed;
+        top: 12px;
+        left: 12px;
+        color: #e8e8e8;
+        font-family: system-ui, sans-serif;
+        font-size: 14px;
+        background: rgba(0, 0, 0, 0.45);
+        padding: 10px 14px;
+        border-radius: 6px;
+        pointer-events: none;
+        max-width: 260px;
+      }
+      #hud h2 {
+        margin: 0 0 6px;
+        font-size: 15px;
+      }
+      #hud ol {
+        margin: 0;
+        padding-left: 18px;
+      }
     </style>
   </head>
   <body>
     <canvas id="world"></canvas>
+    <div id="hud"></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
