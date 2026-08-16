@@ -3,6 +3,7 @@ import { createPhysicsWorld } from './physics/engine.js';
 import { createPopulation } from './population/population.js';
 import { createRenderer } from './render/renderer.js';
 import { randomGenome } from './genome/genome.js';
+import { nextGeneration } from './evolution/evolve.js';
 
 const { Runner, Events } = Matter;
 
@@ -13,47 +14,62 @@ const canvas = document.getElementById('world');
 const hud = document.getElementById('hud');
 const { engine } = createPhysicsWorld();
 
-const genomes = Array.from({ length: POPULATION_SIZE }, () => randomGenome());
-const population = createPopulation(engine.world, genomes);
+let genomes = Array.from({ length: POPULATION_SIZE }, () => randomGenome());
+let population = createPopulation(engine.world, genomes);
+let generation = 1;
+let genStartTimestamp = null;
+let bestEver = 0;
 
 createRenderer(engine, canvas, {
   getTrackedBodies: () => population.creatures.map((c) => c.torso),
 });
 
-let runComplete = false;
-let runStartTimestamp = null;
-
 Events.on(engine, 'beforeUpdate', () => {
-  if (runStartTimestamp === null) {
-    runStartTimestamp = engine.timing.timestamp;
+  if (genStartTimestamp === null) {
+    genStartTimestamp = engine.timing.timestamp;
   }
-  const elapsedSeconds = (engine.timing.timestamp - runStartTimestamp) / 1000;
+  const elapsedSeconds = (engine.timing.timestamp - genStartTimestamp) / 1000;
 
-  if (!runComplete && elapsedSeconds >= RUN_DURATION_SECONDS) {
-    runComplete = true;
-    population.stop();
-    renderResults(population.getFitnessRanked());
+  if (elapsedSeconds >= RUN_DURATION_SECONDS) {
+    endGeneration();
+    return;
   }
 
-  if (!runComplete) {
-    population.update(elapsedSeconds);
-    renderTimer(RUN_DURATION_SECONDS - elapsedSeconds);
-  }
+  population.update(elapsedSeconds);
+  renderTimer(RUN_DURATION_SECONDS - elapsedSeconds);
 });
+
+function endGeneration() {
+  population.stop();
+  const ranked = population.getFitnessRanked();
+  console.table(ranked.map(({ id, distance }) => ({ id, distance })));
+  bestEver = Math.max(bestEver, ranked[0].distance);
+  renderResults(ranked);
+
+  population.destroy();
+  genomes = nextGeneration(
+    ranked.map((r) => r.genome),
+    POPULATION_SIZE,
+  );
+  population = createPopulation(engine.world, genomes);
+  generation += 1;
+  genStartTimestamp = null;
+}
 
 function renderTimer(secondsLeft) {
   hud.innerHTML = `
-    <h2>Generation running</h2>
+    <h2>Generation ${generation} running</h2>
     <div>${Math.max(0, secondsLeft).toFixed(1)}s remaining</div>
     <div>${POPULATION_SIZE} creatures</div>
+    <div>Best ever: ${bestEver.toFixed(1)}</div>
   `;
 }
 
 function renderResults(ranked) {
-  console.table(ranked);
   const top = ranked.slice(0, 8);
   hud.innerHTML = `
-    <h2>Run complete</h2>
+    <h2>Generation ${generation} complete</h2>
+    <div>Best ever: ${bestEver.toFixed(1)}</div>
     <ol>
       ${top.map((r) => `<li>#${r.id}: ${r.distance.toFixed(1)}</li>`).join('')}
     </ol>
