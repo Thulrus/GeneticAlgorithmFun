@@ -200,5 +200,6 @@ export function createRenderer(
     }
   });
 
+  render.resetCamera = resetCamera;
   return render;
 }

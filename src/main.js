@@ -188,13 +188,40 @@ function resizeLeaderStrip() {
 window.addEventListener('resize', resizeLeaderStrip);
 resizeLeaderStrip();
 
+let overviewPanOffset = 0; // world units, user-controlled horizontal scroll while in overview mode
+
 const mainRender = createRenderer(engine, canvas, {
-  getTrackedBodies: () =>
-    cameraMode === 'leader'
-      ? [population.highlightLeader(fitnessMode).torso]
-      : population.creatures.map((c) => c.torso),
+  getTrackedBodies: () => {
+    if (cameraMode === 'leader') {
+      const leader = population.highlightLeader(fitnessMode);
+      // Track the whole creature (not just the torso) so the frame is sized
+      // to its actual silhouette, limbs included, instead of zooming in on
+      // a single point and clipping everything around it.
+      return [leader.torso, ...leader.segments.map((s) => s.body)];
+    }
+    return population.creatures.map((c) => c.torso);
+  },
+  getPadding: () => (cameraMode === 'leader' ? 320 : 150),
+  getPanOffsetX: () => (cameraMode === 'overview' ? overviewPanOffset : 0),
   getLeaderTrail: () => leaderTrail,
 });
+
+// Overview mode: mouse wheel pans the camera left/right through the
+// population instead of the fixed centroid lock it used to be stuck at.
+// Scaled by the camera's current on-screen world-units-per-pixel so the pan
+// speed feels consistent regardless of zoom level.
+canvas.addEventListener(
+  'wheel',
+  (e) => {
+    if (cameraMode !== 'overview') return;
+    e.preventDefault();
+    const bounds = mainRender.bounds;
+    const worldPerPixel = (bounds.max.x - bounds.min.x) / canvas.clientWidth;
+    const delta = e.deltaX !== 0 ? e.deltaX : e.deltaY;
+    overviewPanOffset += delta * worldPerPixel;
+  },
+  { passive: false },
+);
 
 const gridView = createGridView(creatureGridEl, GRID_SIZE, {
   onSelect: setInspected,
@@ -260,6 +287,10 @@ function setCameraMode(nextMode) {
   if (cameraMode === nextMode) return;
   cameraMode = nextMode;
   cameraButtons.forEach((b) => b.classList.toggle('active', b.dataset.camera === nextMode));
+  // Switching what the camera tracks is a discontinuous jump (e.g. overview's
+  // wide pack shot to leader's tight single-creature shot) — snap instead of
+  // easing across it like normal per-frame jitter.
+  mainRender.resetCamera();
 
   if (nextMode === 'grid') {
     Render.stop(mainRender);
@@ -536,6 +567,8 @@ function endGeneration() {
   generation += 1;
   genStartTimestamp = null;
   leaderTrail = [];
+  overviewPanOffset = 0;
+  mainRender.resetCamera();
   if (cameraMode === 'grid') refreshGridAssignments();
 
   if (fastForwarding) {
@@ -561,6 +594,8 @@ function startReplay(entry) {
   population.destroy();
   clearInspected();
   population = createPopulation(engine.world, [genomeToReplay]);
+  overviewPanOffset = 0;
+  mainRender.resetCamera();
   if (cameraMode === 'grid') refreshGridAssignments();
 
   replayBtn.textContent = 'Watching replay…';
@@ -577,6 +612,8 @@ function endReplay() {
   savedGenomes = null;
   genStartTimestamp = null;
   leaderTrail = [];
+  overviewPanOffset = 0;
+  mainRender.resetCamera();
   mode = 'evolving';
   if (cameraMode === 'grid') refreshGridAssignments();
 

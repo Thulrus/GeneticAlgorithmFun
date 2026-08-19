@@ -7,9 +7,16 @@
 const CELL_PADDING = 90; // world units of breathing room around the creature
 const MIN_VIEW_WIDTH = 260; // closest zoom, so a balled-up creature isn't tiny
 const BACKGROUND = '#141414';
-const GROUND_COLOR = 'rgba(255, 255, 255, 0.15)';
+const GROUND_FILL = '#2c2c2c';
+const GROUND_LINE_COLOR = 'rgba(255, 255, 255, 0.4)';
 const GRID_SPACING = 100; // world units between dim background grid lines
 const GRID_COLOR = 'rgba(255, 255, 255, 0.05)';
+// Same rationale as the main renderer's CAMERA_EASE: a creature's limbs move
+// every tick, which used to reframe the cell's tight-fit camera every tick
+// too (jerky pan/zoom). Easing toward the target keeps it smooth.
+const CAMERA_EASE = 0.12;
+const GROUND_MARGIN_ABOVE = 40; // world units of ground kept visible above the floor line
+const GROUND_MARGIN_BELOW = 60; // world units of ground kept visible below the floor line
 
 export function createGridView(container, cellCount, { groundY = 780, onSelect, formatLabel } = {}) {
   const defaultFormatLabel = (creature, rank) => `#${rank} · ${creature.distanceTraveled.toFixed(0)}`;
@@ -29,6 +36,7 @@ export function createGridView(container, cellCount, { groundY = 780, onSelect, 
 
     const ctx = canvas.getContext('2d');
     const assigned = { creature: null, rank: null };
+    const camera = { x: null, y: null, width: null };
 
     wrap.addEventListener('click', () => {
       if (assigned.creature) onSelect?.(assigned.creature);
@@ -43,7 +51,7 @@ export function createGridView(container, cellCount, { groundY = 780, onSelect, 
     });
     observer.observe(wrap);
 
-    cells.push({ wrap, canvas, ctx, label, assigned });
+    cells.push({ wrap, canvas, ctx, label, assigned, camera });
   }
 
   // entries: array of { creature, rank }, length <= cellCount. Cells beyond
@@ -52,7 +60,15 @@ export function createGridView(container, cellCount, { groundY = 780, onSelect, 
     for (let i = 0; i < cells.length; i++) {
       const cell = cells[i];
       const entry = entries[i];
-      cell.assigned.creature = entry ? entry.creature : null;
+      const nextCreature = entry ? entry.creature : null;
+      if (nextCreature !== cell.assigned.creature) {
+        // New (or no) creature in this cell — snap the camera instead of
+        // easing from wherever the previous occupant was.
+        cell.camera.x = null;
+        cell.camera.y = null;
+        cell.camera.width = null;
+      }
+      cell.assigned.creature = nextCreature;
       cell.assigned.rank = entry ? entry.rank : null;
       cell.wrap.style.visibility = entry ? 'visible' : 'hidden';
     }
@@ -71,7 +87,7 @@ export function createGridView(container, cellCount, { groundY = 780, onSelect, 
   }
 
   function drawCell(cell) {
-    const { canvas, ctx, assigned } = cell;
+    const { canvas, ctx, assigned, camera } = cell;
     const { width, height } = canvas;
     if (width === 0 || height === 0) return;
 
@@ -95,6 +111,11 @@ export function createGridView(container, cellCount, { groundY = 780, onSelect, 
         if (v.y > maxY) maxY = v.y;
       }
     }
+    // Always keep the floor in frame — without this, a creature curled up
+    // well above the ground (or simply mid-stride) could frame out the
+    // ground line entirely, making it look like it's floating in a void.
+    minY = Math.min(minY, groundY - GROUND_MARGIN_ABOVE);
+    maxY = Math.max(maxY, groundY + GROUND_MARGIN_BELOW);
 
     // Fit the creature's full bounding box inside the cell's aspect ratio —
     // sizing the view from X-extent alone (as before) let tall/sprawled
@@ -103,12 +124,26 @@ export function createGridView(container, cellCount, { groundY = 780, onSelect, 
     const requiredWidth = maxX - minX + CELL_PADDING * 2;
     const requiredHeight = maxY - minY + CELL_PADDING * 2;
     const cellAspect = height / width; // view height / view width must match this
-    const viewWidth = Math.max(MIN_VIEW_WIDTH, requiredWidth, requiredHeight / cellAspect);
+    const targetWidth = Math.max(MIN_VIEW_WIDTH, requiredWidth, requiredHeight / cellAspect);
+    const targetX = (minX + maxX) / 2;
+    const targetY = (minY + maxY) / 2;
+
+    // Ease the camera toward its target each frame rather than snapping —
+    // see CAMERA_EASE — so per-tick limb movement doesn't jerk the pan/zoom.
+    if (camera.x === null) {
+      camera.x = targetX;
+      camera.y = targetY;
+      camera.width = targetWidth;
+    } else {
+      camera.x += (targetX - camera.x) * CAMERA_EASE;
+      camera.y += (targetY - camera.y) * CAMERA_EASE;
+      camera.width += (targetWidth - camera.width) * CAMERA_EASE;
+    }
+
+    const viewWidth = camera.width;
     const viewHeight = viewWidth * cellAspect;
-    const centerX = (minX + maxX) / 2;
-    const centerY = (minY + maxY) / 2;
-    const originX = centerX - viewWidth / 2;
-    const originY = centerY - viewHeight / 2;
+    const originX = camera.x - viewWidth / 2;
+    const originY = camera.y - viewHeight / 2;
     const scale = width / viewWidth;
     const toX = (x) => (x - originX) * scale;
     const toY = (y) => (y - originY) * scale;
@@ -133,10 +168,15 @@ export function createGridView(container, cellCount, { groundY = 780, onSelect, 
     }
     ctx.stroke();
 
-    if (groundY >= originY && groundY <= originY + viewHeight) {
+    // Filled ground band (not just a hairline) so the floor reads clearly
+    // even at a small grid cell's scale — the bounding box always includes
+    // groundY (see above), so this is effectively always drawn.
+    if (groundY <= originY + viewHeight) {
       const gy = toY(groundY);
-      ctx.strokeStyle = GROUND_COLOR;
-      ctx.lineWidth = 1;
+      ctx.fillStyle = GROUND_FILL;
+      ctx.fillRect(0, Math.max(0, gy), width, height - Math.max(0, gy));
+      ctx.strokeStyle = GROUND_LINE_COLOR;
+      ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(0, gy);
       ctx.lineTo(width, gy);
