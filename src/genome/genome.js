@@ -22,7 +22,9 @@
 //   'rotate'    — a hinge: the brain drives torque, like a limb swinging at a joint.
 //   'oscillate' — a piston: the brain drives the joint's own length in/out,
 //                 like a telescoping limb. See creature.js for the mechanism.
-// Both share the same brain shape: inputs [primary, sin(phase), cos(phase)]
+// Both share the same brain shape: inputs
+//   [primary, sin(phase), cos(phase), torsoAngle, torsoAngularVel,
+//    parentLastOutput, groundContact]
 // -> HIDDEN (tanh) -> actuation (tanh), where `primary` is jointAngle
 // (relative to the segment's parent) for 'rotate' or normalized extension for
 // 'oscillate' — kept interchangeable so actuatorType can flip via mutation
@@ -30,9 +32,16 @@
 // segment's own phase offset (so segments further out on a limb can fall out
 // of step with the ones closer to the torso), and `power` scales how hard
 // that segment actuates, independent of any other segment on the creature.
+// The last four inputs are what let a limb react to the rest of the creature
+// instead of running open-loop off the clock alone: torsoAngle/torsoAngularVel
+// give every segment a shared sense of "is the body tipping over right now,"
+// parentLastOutput lets a segment react to what the segment above it on the
+// same limb just did (0 for the segment attached directly to the torso), and
+// groundContact tells a segment whether its own body is currently touching
+// the ground. See creature.js for how each is computed and scaled.
 
-export const BRAIN_INPUTS = 3;
-export const BRAIN_HIDDEN = 2;
+export const BRAIN_INPUTS = 7;
+export const BRAIN_HIDDEN = 5;
 export const BRAIN_OUTPUTS = 1;
 export const BRAIN_WEIGHT_COUNT =
   BRAIN_INPUTS * BRAIN_HIDDEN + BRAIN_HIDDEN + BRAIN_HIDDEN * BRAIN_OUTPUTS + BRAIN_OUTPUTS;

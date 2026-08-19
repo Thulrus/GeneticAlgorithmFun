@@ -15,6 +15,19 @@ const SEGMENT_FRICTION_AIR = 0.05;
 // length each tick — a fraction, not an instant snap, so it reads as a
 // telescoping piston instead of a jittery teleport.
 const OSCILLATE_LERP_RATE = 0.15;
+// Torso tilt beyond this reads as "fallen over" for the torsoAngle sensory
+// input's normalization — shared in spirit with fitness.js's stability
+// penalty, which treats the same magnitude as a wipeout.
+const MAX_TORSO_ANGLE = Math.PI / 2;
+// Matter angular velocities for these bodies are typically well under a
+// normal gait's sway; this brings that range into a usable pre-clamp scale
+// without saturating on ordinary bobbing. Tunable — revisit if evolved gaits
+// look numb (raise it) or twitchy/saturated (lower it) to this input.
+const ANGVEL_SCALE = 5;
+
+function clamp(value, lo, hi) {
+  return Math.min(hi, Math.max(lo, value));
+}
 
 const LEADER_TORSO_COLOR = '#ffe066';
 const LEADER_LEG_COLOR = '#ffb703';
@@ -69,6 +82,10 @@ export function createCreature(world, genome, { x = 400, y = 500 } = {}) {
     let parentBody = torso;
     let parentPointA = { x: attachX, y: TORSO_HEIGHT / 2 };
     let cursorY = y + TORSO_HEIGHT / 2;
+    // The segment record for the previous segment built in this limb (null
+    // for the first segment, which attaches to the torso, not a segment) —
+    // lets each segment's brain read what the segment above it just did.
+    let parentRecord = null;
 
     return limbGenome.segments.map((segmentGenome, segIndex) => {
       const isOscillate = segmentGenome.actuatorType === 'oscillate';
@@ -89,6 +106,7 @@ export function createCreature(world, genome, { x = 400, y = 500 } = {}) {
           friction: 0.9,
           frictionAir: SEGMENT_FRICTION_AIR,
           collisionFilter,
+          plugin: { groundContactCount: 0 },
           render: { fillStyle: legColor },
         },
       );
@@ -111,19 +129,23 @@ export function createCreature(world, genome, { x = 400, y = 500 } = {}) {
       parentBody = segment;
       parentPointA = { x: 0, y: segmentGenome.height / 2 };
 
-      return {
+      const record = {
         body: segment,
         hip: joint,
         brainStep,
         phaseOffset,
         power,
         parent,
+        parentRecord,
+        lastOutput: 0,
         actuatorType: segmentGenome.actuatorType,
         baseLength,
         amplitude,
         minLength: Math.max(4, baseLength - amplitude),
         maxLength: baseLength + amplitude,
       };
+      parentRecord = record;
+      return record;
     });
   });
 
@@ -148,17 +170,38 @@ export function createCreature(world, genome, { x = 400, y = 500 } = {}) {
     maxY = Math.max(maxY, torso.position.y);
     if (!active) return;
 
+    // Shared across every segment this tick — torso state is the same for
+    // all of them, and reading it once here (rather than per-segment) keeps
+    // the cost of sensing independent of how many limbs/segments a creature
+    // has evolved.
+    const torsoAngle = clamp(torso.angle / MAX_TORSO_ANGLE, -1, 1);
+    const torsoAngularVel = clamp(torso.angularVelocity * ANGVEL_SCALE, -1, 1);
+
     for (const segment of segments) {
       const phase = elapsedSeconds * 4 + segment.phaseOffset;
+      // Same-tick cascade: since `segments` is always torso-to-tip ordered
+      // within a limb, the parent segment (if any) has already run this tick
+      // by the time its child reads `lastOutput` — this is live coordination,
+      // not a one-tick-stale echo.
+      const parentLastOutput = segment.parentRecord ? segment.parentRecord.lastOutput : 0;
+      const groundContact = segment.body.plugin.groundContactCount > 0 ? 1 : 0;
       let output;
 
       if (segment.actuatorType === 'oscillate') {
         // Primary input is the joint's own current extension rather than an
-        // angle — same 3-input/1-output brain shape as 'rotate', just fed a
+        // angle — same input/output brain shape as 'rotate', just fed a
         // different first number, so a segment's weights stay meaningful if
         // actuatorType flips via mutation.
         const extension = (segment.hip.length - segment.baseLength) / segment.amplitude;
-        output = segment.brainStep([extension, Math.sin(phase), Math.cos(phase)]);
+        output = segment.brainStep([
+          extension,
+          Math.sin(phase),
+          Math.cos(phase),
+          torsoAngle,
+          torsoAngularVel,
+          parentLastOutput,
+          groundContact,
+        ]);
         const target = clampLength(
           segment.baseLength + output * segment.amplitude * segment.power,
           segment,
@@ -167,10 +210,19 @@ export function createCreature(world, genome, { x = 400, y = 500 } = {}) {
         segment.body.torque = 0;
       } else {
         const jointAngle = segment.body.angle - segment.parent.angle;
-        output = segment.brainStep([jointAngle, Math.sin(phase), Math.cos(phase)]);
+        output = segment.brainStep([
+          jointAngle,
+          Math.sin(phase),
+          Math.cos(phase),
+          torsoAngle,
+          torsoAngularVel,
+          parentLastOutput,
+          groundContact,
+        ]);
         segment.body.torque = output * TORQUE_SCALE * segment.power;
       }
 
+      segment.lastOutput = output;
       energyUsed += Math.abs(output) * segment.power;
     }
   }

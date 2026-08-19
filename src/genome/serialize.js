@@ -1,11 +1,12 @@
 // Genome <-> plain-JSON conversion, for exporting a favorite creature to a
 // file and reloading it later (this session or a different one). The
 // schemaVersion lets a genome-format change (like the Phase 5 move to
-// multi-segment limbs) reject a stale file loudly on import instead of
-// silently misinterpreting it.
+// multi-segment limbs, or the version-4 move to sensed/coordinated brains)
+// reject a stale file loudly on import instead of silently misinterpreting
+// it.
 import { BRAIN_WEIGHT_COUNT } from './genome.js';
 
-export const GENOME_SCHEMA_VERSION = 3;
+export const GENOME_SCHEMA_VERSION = 4;
 
 export function serializeGenome(genome) {
   return {
