@@ -23,7 +23,7 @@ const GRID_COLOR = 'rgba(255, 255, 255, 0.05)';
 export function createRenderer(
   engine,
   canvas,
-  { getTrackedBodies, groundY = 780, getLeaderTrail, resizeTo, getPadding, getPanOffsetX } = {},
+  { getTrackedBodies, groundY = 780, getGroundY, getLeaderTrail, resizeTo, getPadding, getPanOffsetX } = {},
 ) {
   // Default (no resizeTo passed): track the full window, as the main
   // fullscreen canvas does. Pass a DOM element (e.g. a grid cell wrapper) to
@@ -173,7 +173,7 @@ export function createRenderer(
     ctx.textAlign = 'center';
     for (let worldX = firstMarker; worldX < bounds.max.x; worldX += MARKER_SPACING) {
       const x = toScreenX(worldX);
-      const groundScreenY = toScreenY(groundY);
+      const groundScreenY = toScreenY(getGroundY ? getGroundY(worldX) : groundY);
       ctx.strokeStyle = MARKER_COLOR;
       ctx.lineWidth = 1;
       ctx.beginPath();

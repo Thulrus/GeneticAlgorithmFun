@@ -59,7 +59,7 @@ const gridNextBtn = document.getElementById('gridNext');
 const gridPageLabel = document.getElementById('gridPageLabel');
 const gridAutoCycleBtn = document.getElementById('gridAutoCycle');
 
-const { engine } = createPhysicsWorld();
+const { engine, getGroundY } = createPhysicsWorld();
 
 let genomes = Array.from({ length: POPULATION_SIZE }, () => randomGenome());
 let population = createPopulation(engine.world, genomes);
@@ -204,6 +204,7 @@ const mainRender = createRenderer(engine, canvas, {
   getPadding: () => (cameraMode === 'leader' ? 320 : 150),
   getPanOffsetX: () => (cameraMode === 'overview' ? overviewPanOffset : 0),
   getLeaderTrail: () => leaderTrail,
+  getGroundY,
 });
 
 // Overview mode: mouse wheel pans the camera left/right through the
@@ -226,6 +227,7 @@ canvas.addEventListener(
 const gridView = createGridView(creatureGridEl, GRID_SIZE, {
   onSelect: setInspected,
   formatLabel: (creature, rank) => `#${rank} · ${formatScore(fitnessMode, scoreOf(creature, fitnessMode))}`,
+  getGroundY,
 });
 
 function totalGridPages() {

@@ -18,7 +18,7 @@ const CAMERA_EASE = 0.12;
 const GROUND_MARGIN_ABOVE = 40; // world units of ground kept visible above the floor line
 const GROUND_MARGIN_BELOW = 60; // world units of ground kept visible below the floor line
 
-export function createGridView(container, cellCount, { groundY = 780, onSelect, formatLabel } = {}) {
+export function createGridView(container, cellCount, { groundY = 780, getGroundY, onSelect, formatLabel } = {}) {
   const defaultFormatLabel = (creature, rank) => `#${rank} · ${creature.distanceTraveled.toFixed(0)}`;
   const getLabel = formatLabel || defaultFormatLabel;
   const cells = [];
@@ -111,11 +111,16 @@ export function createGridView(container, cellCount, { groundY = 780, onSelect, 
         if (v.y > maxY) maxY = v.y;
       }
     }
+    // Local ground height under this creature specifically — terrain isn't
+    // flat everywhere, so a cell framing a creature out on a bump/slope
+    // should reserve space around *that* height, not one global constant.
+    const localGroundY = getGroundY ? getGroundY((minX + maxX) / 2) : groundY;
+
     // Always keep the floor in frame — without this, a creature curled up
     // well above the ground (or simply mid-stride) could frame out the
     // ground line entirely, making it look like it's floating in a void.
-    minY = Math.min(minY, groundY - GROUND_MARGIN_ABOVE);
-    maxY = Math.max(maxY, groundY + GROUND_MARGIN_BELOW);
+    minY = Math.min(minY, localGroundY - GROUND_MARGIN_ABOVE);
+    maxY = Math.max(maxY, localGroundY + GROUND_MARGIN_BELOW);
 
     // Fit the creature's full bounding box inside the cell's aspect ratio —
     // sizing the view from X-extent alone (as before) let tall/sprawled
@@ -170,9 +175,12 @@ export function createGridView(container, cellCount, { groundY = 780, onSelect, 
 
     // Filled ground band (not just a hairline) so the floor reads clearly
     // even at a small grid cell's scale — the bounding box always includes
-    // groundY (see above), so this is effectively always drawn.
-    if (groundY <= originY + viewHeight) {
-      const gy = toY(groundY);
+    // localGroundY (see above), so this is effectively always drawn. Drawn
+    // flat at this cell's local height rather than following the actual
+    // slope — an acceptable shortcut given terrain is deliberately mild, so
+    // a flat band under a gentle grade still reads fine at this scale.
+    if (localGroundY <= originY + viewHeight) {
+      const gy = toY(localGroundY);
       ctx.fillStyle = GROUND_FILL;
       ctx.fillRect(0, Math.max(0, gy), width, height - Math.max(0, gy));
       ctx.strokeStyle = GROUND_LINE_COLOR;
