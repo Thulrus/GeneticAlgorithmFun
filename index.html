@@ -14,32 +14,473 @@
       canvas {
         display: block;
       }
+      canvas#world {
+        cursor: pointer;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      .panel {
+        background: rgba(0, 0, 0, 0.55);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 8px;
+        color: #e8e8e8;
+        font-family: system-ui, sans-serif;
+        pointer-events: none;
+      }
       #hud {
         position: fixed;
         top: 12px;
         left: 12px;
-        color: #e8e8e8;
-        font-family: system-ui, sans-serif;
         font-size: 14px;
-        background: rgba(0, 0, 0, 0.45);
-        padding: 10px 14px;
-        border-radius: 6px;
-        pointer-events: none;
-        max-width: 260px;
+        padding: 12px 16px;
+        min-width: 240px;
       }
       #hud h2 {
-        margin: 0 0 6px;
+        margin: 0 0 8px;
         font-size: 15px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      #hud .progress-track {
+        height: 5px;
+        border-radius: 3px;
+        background: rgba(255, 255, 255, 0.12);
+        overflow: hidden;
+        margin: 6px 0 10px;
+      }
+      #hud .progress-fill {
+        height: 100%;
+        background: #e0a458;
+        border-radius: 3px;
+        transition: width 0.1s linear;
+      }
+      #hud .stat-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px 14px;
+        margin-bottom: 4px;
+      }
+      #hud .stat-label {
+        opacity: 0.65;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+      }
+      #hud .stat-value {
+        font-size: 16px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      #hud .stat-value.leader {
+        color: #ffe066;
+      }
+      #hud .hud-complexity {
+        margin-top: 8px;
+        font-size: 11px;
+        opacity: 0.65;
       }
       #hud ol {
-        margin: 0;
+        margin: 8px 0 0;
         padding-left: 18px;
+        font-size: 12px;
+        opacity: 0.85;
+      }
+      #genBanner {
+        position: fixed;
+        top: 40%;
+        left: 50%;
+        transform: translate(-50%, -50%) scale(0.96);
+        font-family: system-ui, sans-serif;
+        font-size: 22px;
+        font-weight: 600;
+        color: #ffe066;
+        background: rgba(0, 0, 0, 0.7);
+        padding: 16px 28px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 224, 102, 0.4);
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.25s ease, transform 0.25s ease;
+        text-align: center;
+        z-index: 5;
+      }
+      #genBanner.visible {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+      }
+      #fitnessPanel {
+        position: fixed;
+        top: 12px;
+        right: 12px;
+        font-size: 12px;
+        padding: 12px 16px;
+      }
+      #fitnessPanel h3 {
+        margin: 0 0 8px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      #fitnessPanel .legend {
+        margin-top: 6px;
+        display: flex;
+        gap: 14px;
+      }
+      #fitnessPanel .legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+      #fitnessPanel .legend .swatch {
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        display: inline-block;
+      }
+      #fitnessPanel .diversity-stat {
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
+        opacity: 0.7;
+      }
+      #inspector {
+        position: fixed;
+        left: 12px;
+        top: 340px;
+        bottom: 130px;
+        width: 260px;
+        overflow-y: auto;
+        font-size: 12px;
+        padding: 12px 14px;
+        display: none;
+      }
+      #inspector.visible {
+        display: block;
+      }
+      #inspector .inspector-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+      #inspector .inspector-header h3 {
+        margin: 0;
+        font-size: 14px;
+      }
+      #inspector .inspector-close {
+        pointer-events: auto;
+        background: transparent;
+        border: none;
+        color: #e8e8e8;
+        opacity: 0.7;
+        cursor: pointer;
+        font-size: 14px;
+        line-height: 1;
+      }
+      #inspector .inspector-close:hover {
+        opacity: 1;
+      }
+      #inspector .stat-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px 14px;
+      }
+      #inspector .stat-label {
+        opacity: 0.65;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+      }
+      #inspector .stat-value {
+        font-size: 14px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      #inspector .inspector-limbs {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        margin-top: 10px;
+      }
+      #inspector .inspector-limb {
+        border-left: 2px solid rgba(255, 255, 255, 0.12);
+        padding-left: 8px;
+      }
+      #inspector .limb-label {
+        font-size: 11px;
+        font-weight: 600;
+        opacity: 0.85;
+        margin-bottom: 6px;
+      }
+      #inspector .inspector-segment {
+        margin-bottom: 8px;
+      }
+      #inspector .inspector-segment:last-child {
+        margin-bottom: 0;
+      }
+      #inspector .segment-meta {
+        opacity: 0.7;
+        font-size: 11px;
+        margin-bottom: 3px;
+      }
+      #inspector .segment-brain {
+        width: 100%;
+        height: 56px;
+        display: block;
+        background: rgba(255, 255, 255, 0.04);
+        border-radius: 4px;
+      }
+      #inspector .inspector-export {
+        pointer-events: auto;
+        width: 100%;
+        margin-top: 12px;
+        background: rgba(255, 255, 255, 0.08);
+        color: #e8e8e8;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 6px;
+        padding: 7px 10px;
+        cursor: pointer;
+        font-family: inherit;
+        font-size: 12px;
+      }
+      #inspector .inspector-export:hover {
+        background: rgba(255, 255, 255, 0.16);
+      }
+      #hallOfFame {
+        position: fixed;
+        top: 260px;
+        right: 12px;
+        font-size: 12px;
+        padding: 10px 14px;
+        width: 216px;
+      }
+      #hallOfFame h3 {
+        margin: 0 0 8px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      #hallOfFame .fame-list {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      #hallOfFame button.fame-entry {
+        pointer-events: auto;
+        display: flex;
+        justify-content: space-between;
+        width: 100%;
+        background: rgba(255, 255, 255, 0.06);
+        color: #e8e8e8;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 5px;
+        padding: 5px 8px;
+        font-size: 12px;
+        cursor: pointer;
+        font-family: inherit;
+      }
+      #hallOfFame button.fame-entry:hover {
+        background: rgba(255, 224, 102, 0.18);
+        border-color: rgba(255, 224, 102, 0.4);
+      }
+      #hallOfFame .empty {
+        opacity: 0.5;
+        font-style: italic;
+      }
+      #leaderStripWrap {
+        position: fixed;
+        bottom: 60px;
+        left: 12px;
+        right: 12px;
+        pointer-events: none;
+      }
+      #leaderStrip {
+        width: 100%;
+        height: 22px;
+        display: block;
+      }
+      #controls {
+        position: fixed;
+        bottom: 12px;
+        left: 12px;
+        right: 12px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        font-family: system-ui, sans-serif;
+        font-size: 13px;
+        flex-wrap: wrap;
+      }
+      #controls button {
+        background: rgba(0, 0, 0, 0.55);
+        color: #e8e8e8;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 6px;
+        padding: 6px 10px;
+        cursor: pointer;
+      }
+      #controls button:hover {
+        background: rgba(255, 255, 255, 0.15);
+      }
+      #controls button.active {
+        background: #e0a458;
+        color: #1a1a1a;
+        border-color: #e0a458;
+      }
+      #controls button#pauseBtn.active {
+        background: #d9534f;
+        border-color: #d9534f;
+        color: #fff;
+      }
+      #controls .divider {
+        width: 1px;
+        height: 20px;
+        background: rgba(255, 255, 255, 0.2);
+      }
+      #controls .spacer {
+        flex: 1;
+      }
+      #gridControls {
+        position: fixed;
+        bottom: 52px;
+        left: 12px;
+        right: 12px;
+        display: none;
+        gap: 8px;
+        align-items: center;
+        font-family: system-ui, sans-serif;
+        font-size: 12px;
+      }
+      #gridControls.visible {
+        display: flex;
+      }
+      #gridControls button {
+        background: rgba(0, 0, 0, 0.55);
+        color: #e8e8e8;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 6px;
+        padding: 5px 9px;
+        cursor: pointer;
+      }
+      #gridControls button:hover {
+        background: rgba(255, 255, 255, 0.15);
+      }
+      #gridControls button.active {
+        background: #e0a458;
+        color: #1a1a1a;
+        border-color: #e0a458;
+      }
+      #gridControls button:disabled {
+        opacity: 0.35;
+        cursor: default;
+      }
+      #gridControls .divider {
+        width: 1px;
+        height: 18px;
+        background: rgba(255, 255, 255, 0.2);
+      }
+      #gridPageLabel {
+        color: #e8e8e8;
+        opacity: 0.75;
+        min-width: 48px;
+        text-align: center;
+      }
+      #creatureGrid {
+        position: fixed;
+        inset: 0;
+        display: none;
+        grid-template-columns: repeat(4, 1fr);
+        grid-template-rows: repeat(3, 1fr);
+        gap: 3px;
+        /* Clears the HUD panel (top-left) and both control rows (bottom) so
+           no cell renders underneath a panel — see .grid-mode-hidden below
+           for the panels that fully hide instead of just being cleared. */
+        padding: 168px 12px 96px 12px;
+      }
+      .grid-mode-hidden {
+        display: none !important;
+      }
+      .grid-cell {
+        position: relative;
+        background: #141414;
+        border-radius: 4px;
+        overflow: hidden;
+        cursor: pointer;
+      }
+      .grid-cell canvas {
+        width: 100%;
+        height: 100%;
+      }
+      .grid-cell .cell-label {
+        position: absolute;
+        bottom: 4px;
+        left: 6px;
+        font-family: system-ui, sans-serif;
+        font-size: 11px;
+        font-weight: 600;
+        color: #ffe066;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+        pointer-events: none;
       }
     </style>
   </head>
   <body>
     <canvas id="world"></canvas>
-    <div id="hud"></div>
+    <div id="creatureGrid"></div>
+    <div id="hud" class="panel"></div>
+    <div id="genBanner"></div>
+    <div id="fitnessPanel" class="panel">
+      <h3>Fitness per generation</h3>
+      <canvas id="fitnessGraph" width="420" height="150"></canvas>
+      <div class="legend">
+        <span><span class="swatch" style="background:#ffe066"></span>best</span>
+        <span><span class="swatch" style="background:#7fb3ff"></span>avg</span>
+      </div>
+      <div id="diversityStat" class="diversity-stat">Body plans: —</div>
+    </div>
+    <div id="hallOfFame" class="panel">
+      <h3>Hall of Fame</h3>
+      <div class="fame-list"><div class="empty">No runs yet</div></div>
+    </div>
+    <div id="inspector" class="panel"></div>
+    <div id="leaderStripWrap">
+      <canvas id="leaderStrip"></canvas>
+    </div>
+    <div id="controls">
+      <span>Speed:</span>
+      <button data-speed="0.25">0.25x</button>
+      <button data-speed="1" class="active">1x</button>
+      <button data-speed="2">2x</button>
+      <button data-speed="4">4x</button>
+      <button id="pauseBtn">Pause</button>
+      <div class="divider"></div>
+      <span>Camera:</span>
+      <button data-camera="overview" class="active">Overview</button>
+      <button data-camera="leader">Leader Cam</button>
+      <button data-camera="grid">Grid</button>
+      <div class="divider"></div>
+      <span>Fitness:</span>
+      <button data-fitness="distance" class="active">Distance</button>
+      <button data-fitness="efficiency">Efficiency</button>
+      <button data-fitness="height">Height</button>
+      <div class="divider"></div>
+      <button id="replayBest">Replay Best</button>
+      <button id="importGenomeBtn">Import Genome…</button>
+      <input type="file" id="importGenomeInput" accept="application/json" style="display: none" />
+      <div class="spacer"></div>
+      <button id="fastForwardBtn">Fast-forward 10 gens</button>
+    </div>
+    <div id="gridControls">
+      <span>Showing:</span>
+      <button data-grid-filter="top" class="active">Top performers</button>
+      <button data-grid-filter="bottom">Worst performers</button>
+      <button data-grid-filter="all">All (paged)</button>
+      <div class="divider"></div>
+      <button id="gridPrev" disabled>◀ Prev</button>
+      <span id="gridPageLabel">1 / 1</span>
+      <button id="gridNext" disabled>Next ▶</button>
+      <button id="gridAutoCycle" disabled>Auto-cycle</button>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
