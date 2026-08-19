@@ -69,7 +69,7 @@ let genStartTimestamp = null;
 // Scoped per fitness mode: a "best ever" of 4.2 under Efficiency and 812.0
 // under Distance aren't the same kind of number, so mixing them into one
 // running best would be misleading the moment the user switches modes.
-let fitnessMode = 'distance';
+let fitnessMode = 'balanced';
 const bestEverByMode = Object.fromEntries(FITNESS_MODES.map((m) => [m, 0]));
 const bestEverGenomeByMode = Object.fromEntries(FITNESS_MODES.map((m) => [m, null]));
 const hallOfFameByMode = Object.fromEntries(FITNESS_MODES.map((m) => [m, []]));

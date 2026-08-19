@@ -162,12 +162,18 @@ export function createCreature(world, genome, { x = 400, y = 500 } = {}) {
   // creature that visibly hops/bounces, spawn quirks aside.
   let minY = torso.position.y;
   let maxY = torso.position.y;
+  // Worst tilt reached during the run, for the 'balanced' fitness mode's
+  // stability penalty (see fitness.js) — tracked the same way as minY/maxY
+  // above, unconditionally, so a creature that falls over and stops moving
+  // still has its wipeout recorded rather than freezing mid-tilt.
+  let maxAbsTorsoAngle = 0;
   let active = true;
 
   function update(elapsedSeconds) {
     distanceTraveled = torso.position.x - startX;
     minY = Math.min(minY, torso.position.y);
     maxY = Math.max(maxY, torso.position.y);
+    maxAbsTorsoAngle = Math.max(maxAbsTorsoAngle, Math.abs(torso.angle));
     if (!active) return;
 
     // Shared across every segment this tick — torso state is the same for
@@ -280,6 +286,9 @@ export function createCreature(world, genome, { x = 400, y = 500 } = {}) {
     },
     get peakHeight() {
       return maxY - minY;
+    },
+    get maxTiltAngle() {
+      return maxAbsTorsoAngle;
     },
   };
 }
