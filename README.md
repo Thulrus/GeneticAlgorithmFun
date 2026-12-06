@@ -2,7 +2,7 @@
 
 **Watch creatures evolve to walk. Nobody teaches them how.**
 
-▶ **Play it: https://thulrus.github.io/GeneticAlgorithmFun/**
+▶ **[Play it here](https://thulrus.github.io/GeneticAlgorithmFun/)**
 
 Pick a body (or draw your own), pick a challenge, and press go. Every creature starts with a random brain and no idea how to move. The ones that do slightly better get to have offspring, with a few random mutations. A few hundred generations later you'll see creatures scuttling on their backs, cartwheeling, pogo-hopping, or, now and then, actually walking. Each of those was found by evolution. None of them were designed.
 
@@ -11,7 +11,7 @@ Pick a body (or draw your own), pick a challenge, and press go. Every creature s
 - **Six body plans**: Biped, Quadruped, Inchworm, Hopper, Tripod, and Ring (no legs at all, so it has to work out rolling). There's also a **Surprise me** random beast.
 - **Build your own** creature in the editor: drag to draw bones, and wherever bones meet, a muscle forms. A wiggle test shows your design flailing with random muscles before you commit.
 - **Eight challenges**: Sprint, No Faceplants (head touches the ground = out), Rolling Hills, Staircase, Hurdles, Moon Sprint (⅙ gravity), Ice Rink, and High Jump.
-- **Watch every generation race** as ghosts. The current leader glows and leaves footprints, so you can read its gait.
+- **Watch every generation race** as ghosts (toggle **Every gen** to make evolution wait for you). The current leader glows and leaves footprints, so you can read its gait.
 - **Lineages chart**: when a mutant smashes the record, it founds a new, named lineage with its own colour. You can watch its genes sweep through the population and push older lineages to extinction.
 - **Race of champions**: record holders from across history race side by side, so you can see how far evolution has come.
 - **🧠 Brain view**: watch the neural network of any creature fire in real time.
@@ -41,7 +41,7 @@ npm run headless -- biped upright 50 60   # evolve in Node, no browser: <body> <
 
 Pushing to `main` deploys to GitHub Pages via `.github/workflows/deploy.yml`.
 
-```
+```text
 src/
   sim/        physics creature, brain, genome, terrain, challenges, body presets
   evo/        genetic algorithm, worker pool, evaluation worker, clade names

@@ -33,6 +33,7 @@ const S = {
   hofShown: 0,
   storyShown: 0,
   brainOpen: false,
+  lockstep: false,
 };
 
 const pool = new WorkerPool();
@@ -90,7 +91,7 @@ function startExperiment({ design, challenge, settings, seedGenome = null, seedI
 
 async function evolveLoop(runId) {
   while (runId === S.runId) {
-    if (S.evoPaused) {
+    if (S.evoPaused || (S.lockstep && S.watch.mode === 'live' && S.evo.history.length && (S.watchedGen ?? 0) < S.evo.gen - 1)) {
       await new Promise((r) => setTimeout(r, 200));
       continue;
     }
@@ -153,7 +154,8 @@ function watchGeneration(summary) {
   for (let k = 0; k < extra; k++) chosen.push(rest[Math.floor((k / extra) * rest.length)]);
   const entries = chosen.map((ind) => {
     const c = S.evo.clades.get(ind.clade);
-    return { design: S.design, genome: ind.genome, hue: c.hue, label: c.name, fitness: ind.fitness };
+    const mutant = c.kind === 'mutant' && c.bornGen === summary.gen && ind === pop[0];
+    return { design: S.design, genome: ind.genome, hue: c.hue, label: mutant ? `★ mutant ${c.name}` : c.name, fitness: ind.fitness, solid: mutant };
   });
   stage.load(entries, { mode: 'generation', flags: recordFlags(summary.gen) });
   S.watchedGen = summary.gen;
@@ -277,7 +279,10 @@ function frame(t) {
     const latest = S.evo?.history[S.evo.history.length - 1];
     if (held > 2.2) {
       if (S.watch.mode === 'live') {
-        if (latest && latest.gen !== S.watchedGen) watchGeneration(latest);
+        let next = S.lockstep && S.lastLoad ? S.evo.history[S.watchedGen] : latest;
+        if (next && !next.population) next = latest;
+        if (next && next.gen !== S.watchedGen) watchGeneration(next);
+        else if (latest && latest.gen !== S.watchedGen && !S.lockstep) watchGeneration(latest);
         else if (latest && held > 4) watchGeneration(latest);
         else if (!latest) setBanner('Generation 1', `Testing every creature… ${Math.round(S.progress * 100)}%`);
       } else if (S.watch.mode === 'pinned') {
@@ -530,6 +535,11 @@ $('btn-skip').addEventListener('click', () => {
   goLive();
 });
 $('btn-race').addEventListener('click', watchRace);
+$('btn-step').addEventListener('click', () => {
+  S.lockstep = !S.lockstep;
+  $('btn-step').classList.toggle('on', S.lockstep);
+  toast(S.lockstep ? 'Every gen: evolution now waits for each replay, so you can watch it learn step by step.' : 'Full speed: evolution races ahead and you watch the newest generation.');
+});
 $('btn-brain').addEventListener('click', () => toggleBrain());
 $('brain-close').addEventListener('click', () => toggleBrain(false));
 function toggleBrain(on = !S.brainOpen) {
