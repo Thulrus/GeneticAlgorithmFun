@@ -9,7 +9,10 @@ self.onmessage = (e) => {
   if (m.type === 'config') {
     ctx = { design: m.design, env: m.env, terrain: makeTerrain(m.env.terrain, m.env.terrainSeed), cfg: m.cfg };
   } else if (m.type === 'eval') {
-    if (!ctx || ctx.cfg !== m.cfg) return; // stale job from a previous experiment
+    if (!ctx || ctx.cfg !== m.cfg) { // stale job from a previous experiment: answer so the pool's bookkeeping stays straight
+      self.postMessage({ type: 'results', job: m.job, cfg: m.cfg, results: [] });
+      return;
+    }
     const results = m.genomes.map((g) => new CreatureSim(ctx.design, g, ctx.env, ctx.terrain).runToEnd());
     self.postMessage({ type: 'results', job: m.job, cfg: m.cfg, results });
   }

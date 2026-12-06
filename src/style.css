@@ -230,3 +230,8 @@ details#advanced summary { cursor: pointer; color: var(--muted); font-weight: 60
 .setup-foot .summary { margin-right: auto; color: var(--muted); font-size: 13px; }
 .setup-foot .summary b { color: var(--text); }
 .pick canvas { height: 64px; }
+@media (max-width: 600px) {
+  #live-board { display: none; }
+  #watch-banner { max-width: calc(100% - 24px); }
+  #stage-controls .hint { display: none; }
+}

@@ -8,72 +8,65 @@ export class WorkerPool {
     this.workers = [];
     this.cfg = 0;
     this.jobSeq = 0;
+    this.queue = [];
+    this.jobs = new Map(); // job id -> { start, batch }
     for (let i = 0; i < size; i++) {
       const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-      w.busy = false;
+      w.inflight = 0; // messages posted that haven't been answered yet (incl. stale ones)
       w.onmessage = (e) => this.onMessage(w, e.data);
+      w.onerror = (e) => console.error('worker error', e.message);
       this.workers.push(w);
     }
-    this.queue = [];
-    this.pending = new Map();
   }
 
   configure(design, env) {
     this.cfg++;
     this.queue = [];
-    for (const [, p] of this.pending) {
-      if (!p.cancelled) { p.cancelled = true; p.resolve(null); }
+    for (const [, t] of this.jobs) {
+      if (!t.batch.cancelled) { t.batch.cancelled = true; t.batch.resolve(null); }
     }
-    this.pending.clear();
-    for (const w of this.workers) {
-      w.busy = false;
-      w.postMessage({ type: 'config', design, env, cfg: this.cfg });
-    }
+    this.jobs.clear();
+    for (const w of this.workers) w.postMessage({ type: 'config', design, env, cfg: this.cfg });
   }
 
   // Resolves with results in the same order as `genomes`, or null if a new
   // configuration arrived before it finished.
   evaluate(genomes, onProgress) {
     return new Promise((resolve) => {
-      const results = new Array(genomes.length);
       const chunk = Math.max(1, Math.min(8, Math.ceil(genomes.length / (this.size * 3))));
-      const batch = { remaining: genomes.length, results, resolve, onProgress, cancelled: false, total: genomes.length };
+      const batch = { remaining: genomes.length, total: genomes.length, results: new Array(genomes.length), resolve, onProgress, cancelled: false };
       for (let i = 0; i < genomes.length; i += chunk) {
         const job = ++this.jobSeq;
-        this.pending.set(job, batch);
-        this.queue.push({ job, start: i, genomes: genomes.slice(i, i + chunk) });
+        this.jobs.set(job, { start: i, batch });
+        this.queue.push({ job, genomes: genomes.slice(i, i + chunk) });
       }
-      batch.cfg = this.cfg;
       this.pump();
     });
   }
 
   pump() {
     for (const w of this.workers) {
-      if (w.busy || !this.queue.length) continue;
+      if (w.inflight > 0 || !this.queue.length) continue;
       const task = this.queue.shift();
-      w.busy = true;
-      w.task = task;
+      w.inflight++;
       w.postMessage({ type: 'eval', job: task.job, cfg: this.cfg, genomes: task.genomes });
     }
   }
 
   onMessage(w, m) {
-    w.busy = false;
-    if (m.type === 'results' && m.cfg === this.cfg) {
-      const batch = this.pending.get(m.job);
-      const task = w.task;
-      if (batch && !batch.cancelled) {
-        this.pending.delete(m.job);
-        m.results.forEach((r, k) => { batch.results[task.start + k] = r; });
-        batch.remaining -= m.results.length;
-        batch.onProgress?.(1 - batch.remaining / batch.total);
-        if (batch.remaining <= 0) batch.resolve(batch.results);
-      }
+    if (m.type !== 'results') return;
+    w.inflight = Math.max(0, w.inflight - 1);
+    const t = this.jobs.get(m.job);
+    if (t && m.cfg === this.cfg && !t.batch.cancelled) {
+      this.jobs.delete(m.job);
+      const b = t.batch;
+      m.results.forEach((r, k) => { b.results[t.start + k] = r; });
+      b.remaining -= m.results.length;
+      b.onProgress?.(1 - b.remaining / b.total);
+      if (b.remaining <= 0) b.resolve(b.results);
     }
     this.pump();
   }
-
 }
 
 function defaultSize() {

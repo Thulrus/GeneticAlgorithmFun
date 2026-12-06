@@ -251,9 +251,9 @@ function frame(t) {
   stage.update(dt);
   stage.render();
 
-  if (S.brainOpen) {
-    brainView.draw(stage.focusSim);
-    boardT += 0;
+  if (S.brainOpen) brainView.draw(stage.focusSim);
+  if (S.watch.mode === 'live' && S.watchedGen === 1 && !S.lastLoad && S.evo && S.evo.gen > 3) {
+    setBanner('Generation 1', `Random brains. Meanwhile, evolution has already reached gen ${S.evo.gen - 1}. Press “Newest gen” to skip ahead.`);
   }
 
   // replay progress bar
@@ -385,7 +385,7 @@ const setup = {
   designId: 'biped',
   custom: null,
   surprise: null,
-  challengeId: 'sprint',
+  challengeId: 'upright',
 };
 
 function selectedDesign() {
@@ -462,6 +462,11 @@ function syncOutputs() {
 for (const id of ['s-pop', 's-mut', 's-str', 's-dur']) $(id).addEventListener('input', syncOutputs);
 
 function openSetup() {
+  if (!S.evo) {
+    const env = envFor(challengeById(setup.challengeId));
+    $('s-dur').value = env.duration;
+    $('s-head').checked = env.headDeath;
+  }
   renderSetupCards();
   syncOutputs();
   $('setup-cancel').classList.toggle('hidden', !S.evo);
